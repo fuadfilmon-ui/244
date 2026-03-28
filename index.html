@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="am">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>CONQUER LIVE 102 - Fuad Business</title>
+    <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.0/Sortable.min.js"></script>
+    <style>
+        :root { --gold: #ffd700; --green: #0a3d21; --card-w: 42px; --card-h: 62px; }
+        body { margin: 0; background: #000; font-family: 'Segoe UI', sans-serif; color: white; overflow: hidden; }
+        
+        /* Table Layout (Req 86) */
+        #game-screen { width: 100vw; height: 100vh; position: relative; display: flex; align-items: center; justify-content: center; }
+        #table { 
+            width: 88vw; height: 45vh; background: radial-gradient(circle, #1a7a42 0%, #052414 100%);
+            border: 10px solid #2b1d12; border-radius: 200px; position: relative; box-shadow: 0 0 40px #000;
+        }
+
+        /* Player Positions (Req 16) */
+        .slot { position: absolute; display: flex; flex-direction: column; align-items: center; width: 70px; }
+        #pos-1 { bottom: -80px; left: 50%; transform: translateX(-50%); } /* User */
+        #pos-2 { left: -50px; top: 50%; transform: translateY(-50%); }
+        #pos-3 { top: -80px; left: 50%; transform: translateX(-50%); }
+        #pos-4 { right: -50px; top: 50%; transform: translateY(-50%); }
+
+        .avatar { width: 45px; height: 45px; background: #222; border: 2px solid var(--gold); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 9px; font-weight: bold; }
+        .turn-glow { box-shadow: 0 0 15px var(--gold); border-color: #fff; }
+        .timer-badge { background: red; color: white; border-radius: 50%; padding: 2px 5px; font-size: 10px; position: absolute; top: -5px; right: -5px; }
+
+        /* Card Graphics */
+        #hand-area { position: fixed; bottom: 0; width: 100%; height: 110px; background: rgba(0,0,0,0.8); display: flex; justify-content: center; align-items: flex-end; padding-bottom: 10px; border-top: 2px solid var(--gold); z-index: 2000; }
+        .card { width: var(--card-w); height: var(--card-h); background: white; color: black; border-radius: 4px; border: 1px solid #999; margin-left: -20px; font-weight: bold; font-size: 14px; position: relative; }
+        .red { color: #d32f2f; }
+
+        /* Business UI */
+        #header { position: absolute; top: 0; width: 100%; display: flex; justify-content: space-between; padding: 10px; background: rgba(0,0,0,0.9); box-sizing: border-box; border-bottom: 2px solid var(--gold); }
+        .btn { background: #000; border: 2px solid var(--gold); color: var(--gold); padding: 8px 15px; border-radius: 8px; font-weight: bold; cursor: pointer; display: none; }
+        
+        /* Modals */
+        .modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.98); z-index: 9000; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+        .active { display: flex; }
+        input { padding: 12px; border-radius: 8px; border: 1px solid var(--gold); background: #111; color: #fff; margin: 10px; width: 80%; }
+
+        #center-piles { display: flex; gap: 15px; }
+        .pile { width: var(--card-w); height: var(--card-h); border: 1px solid white; border-radius: 4px; display: flex; align-items: center; justify-content: center; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+<div id="login-modal" class="modal active">
+    <h2 style="color:var(--gold)">CONQUER LIVE 102</h2>
+    <p id="lock-info" style="font-size: 12px; color: #aaa;">አንዴ በገቡበት ID ብቻ ነው መጫወት የሚችሉት</p>
+    <input type="number" id="user-id" placeholder="የስልክ ቁጥር">
+    <button class="btn" style="display:block" onclick="lockAndLogin()">ወደ ጠረጴዛው ግባ</button>
+</div>
+
+<div id="wallet-modal" class="modal">
+    <h2 style="color:var(--gold)">ፉአድ ባንክ</h2>
+    <p>ቴሌብር: <b>0998012433</b></p>
+    <input type="number" id="amt" placeholder="መጠን">
+    <input type="text" id="tid" placeholder="Transaction ID">
+    <div style="display:flex; gap:10px;">
+        <button class="btn" style="display:block" onclick="sendToFuad('Deposit')">Deposit</button>
+        <button class="btn" style="display:block" onclick="sendToFuad('Withdraw')">Withdraw</button>
+    </div>
+    <button class="btn" style="display:block; margin-top:20px; border:none;" onclick="closeM('wallet-modal')">ተመለስ</button>
+</div>
+
+<div id="header">
+    <div id="display-id" style="font-size: 12px;">ID: ---</div>
+    <div style="color:var(--gold); font-weight:bold;"><span id="display-bal">0.00</span> ETB</div>
+    <button class="btn" style="display:block; font-size:10px; padding:5px;" onclick="openM('wallet-modal')">Wallet</button>
+</div>
+
+<div id="game-screen">
+    <div id="table">
+        <div class="slot" id="pos-1">
+            <div class="avatar" id="av-1">እርስዎ</div>
+            <div id="timer-1" class="timer-badge">20</div>
+        </div>
+        <div class="slot" id="pos-2"><div class="avatar">አበበ</div></div>
+        <div class="slot" id="pos-3"><div class="avatar">ሰለሞን</div></div>
+        <div class="slot" id="pos-4"><div class="avatar">ዮናስ</div></div>
+
+        <div id="center-piles">
+            <div class="pile" style="background: darkred; cursor: pointer;" onclick="draw('deck')">ሳጥን</div>
+            <div id="discard-p" class="pile" style="background: #fff; color: #000;" onclick="draw('discard')">-</div>
+        </div>
+    </div>
+
+    <div id="controls" style="position:absolute; bottom:130px; display:flex; gap:10px;">
+        <button id="meld-btn" class="btn" onclick="meld()">ውረድ (41+)</button>
+        <button id="latt-btn" class="btn" onclick="win()">ላጥ!</button>
+    </div>
+
+    <div id="hand-area"></div>
+</div>
+
+<div id="summary-modal" class="modal">
+    <h1 id="win-text" style="color:var(--gold)"></h1>
+    <p>የአሸናፊው 13 ካርታዎች:</p>
+    <div id="summary-cards" style="display:flex; flex-wrap:wrap; gap:5px; justify-content:center;"></div>
+    <button class="btn" style="display:block; margin-top:20px;" onclick="location.reload()">ቀጥል</button>
+</div>
+
+<script>
+    const TG_URL = "https://api.telegram.org/bot7617206551:AAHCRStJkYYgpGq1uMlTDUYxwLCBk6MXFSI/sendMessage?chat_id=8165508430&text=";
+    let uID = "", bal = 0, hand = [], deck = [], discard = [], isMyTurn = true, hasDrawn = false, hasMelded = false;
+    let timer, timeLeft = 20;
+
+    // Req 1-2: ID Lock
+    window.onload = () => {
+        let locked = localStorage.getItem('locked_fuad_id');
+        if(locked) {
+            document.getElementById('user-id').value = locked;
+            document.getElementById('user-id').disabled = true;
+            document.getElementById('lock-info').innerText = "በዚህ ID ተቆልፈዋል (Locked)";
+        }
+    };
+
+    function lockAndLogin() {
+        uID = document.getElementById('user-id').value;
+        if(uID.length < 10) return alert("ID ያስገቡ");
+        localStorage.setItem('locked_fuad_id', uID);
+        bal = parseFloat(localStorage.getItem('bal_'+uID)) || 50.0;
+        document.getElementById('login-modal').classList.remove('active');
+        startMatch();
+    }
+
+    function startMatch() {
+        if(bal < 10) return openM('wallet-modal');
+        bal -= 10; save(); updateUI();
+        initDeck();
+        startTimer();
+    }
+
+    function initDeck() {
+        const s = ['♥','♦','♣','♠'], r = ['A','2','3','4','5','6','7','8','9','10','J','Q','K'];
+        for(let i=0; i<2; i++) s.forEach(si => r.forEach(ri => deck.push({r:ri, s:si, v:getV(ri), c:(si=='♥'||si=='♦'?'red':'')})));
+        deck.sort(() => Math.random() - 0.5);
+        for(let i=0; i<14; i++) hand.push(deck.pop());
+        discard.push(deck.pop());
+        render();
+        new Sortable(document.getElementById('hand-area'), { animation: 150, onEnd: render });
+    }
+
+    function getV(r) { return r==='A'?11 : (['K','Q','J'].includes(r)?10 : parseInt(r)||10); }
+
+    function startTimer() {
+        clearInterval(timer); timeLeft = 20;
+        timer = setInterval(() => {
+            timeLeft--;
+            document.getElementById('timer-1').innerText = timeLeft;
+            if(timeLeft <= 0) autoPlay();
+        }, 1000);
+    }
+
+    function render() {
+        const area = document.getElementById('hand-area'); area.innerHTML = '';
+        let pts = 0;
+        hand.forEach((c, i) => {
+            const d = document.createElement('div');
+            d.className = `card ${c.c}`;
+            d.innerHTML = `<div style="padding:4px;">${c.r}${c.s}</div>`;
+            d.onclick = () => { if(hasDrawn && isMyTurn) { discard.push(hand.splice(i,1)[0]); hasDrawn=false; isMyTurn=false; startTimer(); render(); botSim(); } };
+            area.appendChild(d);
+            pts += c.v;
+        });
+        document.getElementById('discard-p').innerText = discard[discard.length-1].r + discard[discard.length-1].s;
+        document.getElementById('discard-p').style.color = discard[discard.length-1].c === 'red' ? 'red' : 'black';
+        
+        document.getElementById('meld-btn').style.display = (hasDrawn && !hasMelded && pts >= 41) ? 'block' : 'none';
+        document.getElementById('latt-btn').style.display = (hasMelded && hand.length <= 1) ? 'block' : 'none';
+        updateUI();
+    }
+
+    function draw(type) {
+        if(!isMyTurn || hasDrawn) return;
+        if(type === 'discard' && !hasMelded) return alert("ሳይወርዱ መሬት አይቻልም!");
+        hand.push(type === 'deck' ? deck.pop() : discard.pop());
+        hasDrawn = true; render();
+    }
+
+    function botSim() {
+        // Req 66-85: Bot Logic
+        let b = 2;
+        let loop = setInterval(() => {
+            document.querySelectorAll('.avatar').forEach(a => a.classList.remove('turn-glow'));
+            document.querySelector(`#pos-${b} .avatar`).classList.add('turn-glow');
+            if(Math.random() < 0.1) showSummary("አበበ", deck.slice(0,13)); // Bot wins 
+            discard.push(deck.pop()); render();
+            b++;
+            if(b > 4) { clearInterval(loop); isMyTurn = true; document.getElementById('av-1').classList.add('turn-glow'); startTimer(); }
+        }, 2000);
+    }
+
+    function showSummary(name, cards) {
+        clearInterval(timer);
+        document.getElementById('win-text').innerText = name + " አሸነፈ (ላጥ)!";
+        const sArea = document.getElementById('summary-cards'); sArea.innerHTML = '';
+        cards.forEach(c => sArea.innerHTML += `<div class="card ${c.c}" style="margin-left:5px;">${c.r}${c.s}</div>`);
+        openM('summary-modal');
+    }
+
+    function meld() { hasMelded = true; render(); }
+    function win() { bal += 35; save(); showSummary("እርስዎ", hand); }
+
+    function sendToFuad(t) {
+        const a = document.getElementById('amt').value;
+        const ti = document.getElementById('tid').value;
+        fetch(TG_URL + encodeURIComponent(`${t}: ID ${uID}, Amt ${a}, TID ${ti}`));
+        alert("ጥያቄዎ ተልኳል!"); closeM('wallet-modal');
+    }
+
+    function save() { localStorage.setItem('bal_'+uID, bal); }
+    function updateUI() { 
+        document.getElementById('display-bal').innerText = bal.toFixed(2); 
+        document.getElementById('display-id').innerText = "ID: " + uID;
+    }
+    function openM(i) { document.getElementById(i).classList.add('active'); }
+    function closeM(i) { document.getElementById(i).classList.remove('active'); }
+</script>
+</body>
+</html>
